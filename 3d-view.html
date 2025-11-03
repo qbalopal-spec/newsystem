@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Room Layout - Business Booking System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+        }
+        
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            color: white;
+            z-index: 1000;
+            min-width: 300px;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            color: white;
+            z-index: 1000;
+            min-width: 250px;
+        }
+        
+        .room-info {
+            background: rgba(30, 41, 59, 0.8);
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 10px;
+            border-left: 4px solid #3b82f6;
+        }
+        
+        .legend {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+        
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .control-btn {
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .control-btn:hover {
+            background: rgba(59, 130, 246, 0.4);
+            transform: translateY(-1px);
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            z-index: 1001;
+        }
+        
+        .navigation-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 12px;
+            padding: 15px 25px;
+            color: white;
+            z-index: 1000;
+            text-align: center;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container">
+        <div class="loading" id="loading">
+            <i class="fas fa-spinner fa-spin mr-2"></i>
+            Loading 3D Environment...
+        </div>
+        
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <h3 class="text-lg font-bold mb-4 flex items-center">
+                <i class="fas fa-cube mr-2 text-blue-400"></i>
+                3D Room Control
+            </h3>
+            
+            <div class="legend">
+                <div class="legend-color bg-green-500"></div>
+                <span>Available Rooms</span>
+            </div>
+            <div class="legend">
+                <div class="legend-color bg-red-500"></div>
+                <span>Occupied Rooms</span>
+            </div>
+            <div class="legend">
+                <div class="legend-color bg-blue-500"></div>
+                <span>Social Area</span>
+            </div>
+            
+            <div class="controls">
+                <button class="control-btn" onclick="resetCamera()">
+                    <i class="fas fa-home mr-2"></i>Reset View
+                </button>
+                <button class="control-btn" onclick="toggleAnimation()">
+                    <i class="fas fa-play mr-2"></i>Toggle Animation
+                </button>
+                <button class="control-btn" onclick="toggleLabels()">
+                    <i class="fas fa-tags mr-2"></i>Toggle Labels
+                </button>
+                <button class="control-btn" onclick="window.location.href='index.html'">
+                    <i class="fas fa-arrow-left mr-2"></i>Back to Dashboard
+                </button>
+            </div>
+            
+            <div class="mt-4 text-sm text-gray-300">
+                <p><strong>Controls:</strong></p>
+                <p>• Left Click + Drag: Rotate</p>
+                <p>• Right Click + Drag: Pan</p>
+                <p>• Scroll: Zoom</p>
+                <p>• Click Room: Details</p>
+            </div>
+        </div>
+        
+        <!-- Info Panel -->
+        <div class="info-panel" id="infoPanel">
+            <h3 class="text-lg font-bold mb-4 flex items-center">
+                <i class="fas fa-info-circle mr-2 text-blue-400"></i>
+                Room Information
+            </h3>
+            <div id="roomInfo" class="text-gray-300">
+                Click on a room to view details
+            </div>
+        </div>
+        
+        <!-- Navigation Hint -->
+        <div class="navigation-hint">
+            <i class="fas fa-mouse mr-2"></i>
+            Use mouse to navigate • Click rooms for details
+        </div>
+    </div>
+
+    <script src="database-schema.js"></script>
+    <script>
+        // 3D Scene Setup
+        let scene, camera, renderer, controls;
+        let roomMeshes = [];
+        let labels = [];
+        let animationEnabled = true;
+        let labelsVisible = true;
+        let raycaster, mouse;
+        
+        // Initialize 3D Scene
+        function init3D() {
+            // Scene setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.Fog(0x0f172a, 50, 200);
+            
+            // Camera setup
+            camera = new THREE.PerspectiveCamera(
+                75, 
+                window.innerWidth / window.innerHeight, 
+                0.1, 
+                1000
+            );
+            camera.position.set(30, 25, 30);
+            
+            // Renderer setup
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            
+            // Controls setup
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2.2;
+            controls.minDistance = 15;
+            controls.maxDistance = 80;
+            
+            // Lighting setup
+            setupLighting();
+            
+            // Create environment
+            createEnvironment();
+            
+            // Create rooms
+            createRooms();
+            
+            // Setup raycasting for interaction
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            
+            // Event listeners
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('click', onMouseClick);
+            renderer.domElement.addEventListener('mousemove', onMouseMove);
+            
+            // Hide loading
+            document.getElementById('loading').style.display = 'none';
+            
+            // Start animation loop
+            animate();
+        }
+        
+        function setupLighting() {
+            // Ambient light
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.4);
+            scene.add(ambientLight);
+            
+            // Main directional light (sun)
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(50, 50, 25);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 200;
+            directionalLight.shadow.camera.left = -50;
+            directionalLight.shadow.camera.right = 50;
+            directionalLight.shadow.camera.top = 50;
+            directionalLight.shadow.camera.bottom = -50;
+            scene.add(directionalLight);
+            
+            // Point lights for atmosphere
+            const pointLight1 = new THREE.PointLight(0x3b82f6, 0.8, 100);
+            pointLight1.position.set(0, 20, 0);
+            scene.add(pointLight1);
+            
+            const pointLight2 = new THREE.PointLight(0x8b5cf6, 0.6, 80);
+            pointLight2.position.set(-20, 15, -20);
+            scene.add(pointLight2);
+        }
+        
+        function createEnvironment() {
+            // Floor
+            const floorGeometry = new THREE.PlaneGeometry(100, 100);
+            const floorMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x1e293b,
+                transparent: true,
+                opacity: 0.8
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+            
+            // Walls
+            createWalls();
+            
+            // Decorative elements
+            createDecorations();
+        }
+        
+        function createWalls() {
+            const wallMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x334155,
+                transparent: true,
+                opacity: 0.6
+            });
+            
+            // Back wall
+            const backWall = new THREE.Mesh(
+                new THREE.PlaneGeometry(100, 30),
+                wallMaterial
+            );
+            backWall.position.set(0, 15, -50);
+            scene.add(backWall);
+            
+            // Side walls
+            const leftWall = new THREE.Mesh(
+                new THREE.PlaneGeometry(100, 30),
+                wallMaterial
+            );
+            leftWall.position.set(-50, 15, 0);
+            leftWall.rotation.y = Math.PI / 2;
+            scene.add(leftWall);
+            
+            const rightWall = new THREE.Mesh(
+                new THREE.PlaneGeometry(100, 30),
+                wallMaterial
+            );
+            rightWall.position.set(50, 15, 0);
+            rightWall.rotation.y = -Math.PI / 2;
+            scene.add(rightWall);
+        }
+        
+        function createDecorations() {
+            // Plants
+            for (let i = 0; i < 8; i++) {
+                const plantGeometry = new THREE.ConeGeometry(1, 3, 8);
+                const plantMaterial = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+                const plant = new THREE.Mesh(plantGeometry, plantMaterial);
+                
+                plant.position.set(
+                    (Math.random() - 0.5) * 80,
+                    1.5,
+                    (Math.random() - 0.5) * 80
+                );
+                plant.castShadow = true;
+                scene.add(plant);
+            }
+            
+            // Ceiling lights
+            for (let i = 0; i < 6; i++) {
+                const lightGeometry = new THREE.SphereGeometry(0.5, 16, 16);
+                const lightMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0xffff88,
+                    emissive: 0xffff88,
+                    emissiveIntensity: 0.3
+                });
+                const light = new THREE.Mesh(lightGeometry, lightMaterial);
+                
+                light.position.set(
+                    (i % 3) * 20 - 20,
+                    25,
+                    Math.floor(i / 3) * 20 - 10
+                );
+                scene.add(light);
+                
+                // Add point light
+                const pointLight = new THREE.PointLight(0xffff88, 0.5, 30);
+                pointLight.position.copy(light.position);
+                scene.add(pointLight);
+            }
+        }
+        
+        function createRooms() {
+            const rooms = window.systemData.rooms;
+            
+            rooms.forEach(room => {
+                const roomMesh = createRoomMesh(room);
+                roomMeshes.push({ mesh: roomMesh, room: room });
+                scene.add(roomMesh);
+                
+                // Create label
+                const label = createRoomLabel(room);
+                labels.push({ sprite: label, room: room });
+                scene.add(label);
+            });
+        }
+        
+        function createRoomMesh(room) {
+            let geometry, material;
+            
+            // Different geometry based on room type
+            switch (room.type) {
+                case 'meeting':
+                    geometry = new THREE.BoxGeometry(6, 4, 6);
+                    material = new THREE.MeshPhongMaterial({
+                        color: room.status === 'available' ? 0x10b981 : 0xef4444,
+                        emissive: room.status === 'available' ? 0x10b981 : 0xef4444,
+                        emissiveIntensity: 0.2,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    break;
+                    
+                case 'solo':
+                    geometry = new THREE.BoxGeometry(4, 3, 4);
+                    material = new THREE.MeshPhongMaterial({
+                        color: room.status === 'available' ? 0x10b981 : 0xef4444,
+                        emissive: room.status === 'available' ? 0x10b981 : 0xef4444,
+                        emissiveIntensity: 0.2,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    break;
+                    
+                case 'social':
+                    geometry = new THREE.CylinderGeometry(8, 8, 3, 8);
+                    material = new THREE.MeshPhongMaterial({
+                        color: 0x3b82f6,
+                        emissive: 0x3b82f6,
+                        emissiveIntensity: 0.2,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    break;
+                    
+                default:
+                    geometry = new THREE.BoxGeometry(5, 3, 5);
+                    material = new THREE.MeshPhongMaterial({
+                        color: 0x6b7280,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+            }
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            
+            // Position based on room data
+            const x = (room.position.x - 2) * 12;
+            const z = (room.position.y - 1) * 12;
+            mesh.position.set(x, 2, z);
+            
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { room: room };
+            
+            return mesh;
+        }
+        
+        function createRoomLabel(room) {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.width = 256;
+            canvas.height = 128;
+            
+            // Background
+            context.fillStyle = 'rgba(15, 23, 42, 0.8)';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Border
+            context.strokeStyle = '#3b82f6';
+            context.lineWidth = 2;
+            context.strokeRect(0, 0, canvas.width, canvas.height);
+            
+            // Text
+            context.fillStyle = 'white';
+            context.font = 'bold 24px Arial';
+            context.textAlign = 'center';
+            context.fillText(room.name, canvas.width / 2, 40);
+            
+            context.font = '16px Arial';
+            context.fillText(room.type.charAt(0).toUpperCase() + room.type.slice(1), canvas.width / 2, 70);
+            
+            if (room.currentBooking) {
+                const booking = window.systemData.bookings.find(b => b.id === room.currentBooking);
+                if (booking) {
+                    context.fillStyle = '#ef4444';
+                    context.fillText('OCCUPIED', canvas.width / 2, 100);
+                }
+            } else {
+                context.fillStyle = '#10b981';
+                context.fillText('AVAILABLE', canvas.width / 2, 100);
+            }
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            
+            sprite.scale.set(4, 2, 1);
+            
+            // Position above the room
+            const x = (room.position.x - 2) * 12;
+            const z = (room.position.y - 1) * 12;
+            sprite.position.set(x, 6, z);
+            
+            return sprite;
+        }
+        
+        function onMouseClick(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            
+            const meshes = roomMeshes.map(item => item.mesh);
+            const intersects = raycaster.intersectObjects(meshes);
+            
+            if (intersects.length > 0) {
+                const clickedMesh = intersects[0].object;
+                const room = clickedMesh.userData.room;
+                showRoomDetails(room);
+            }
+        }
+        
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            
+            const meshes = roomMeshes.map(item => item.mesh);
+            const intersects = raycaster.intersectObjects(meshes);
+            
+            // Reset all materials
+            roomMeshes.forEach(item => {
+                if (item.room.status === 'available') {
+                    item.mesh.material.color.setHex(0x10b981);
+                    item.mesh.material.emissive.setHex(0x10b981);
+                    item.mesh.material.emissiveIntensity = 0.2;
+                } else {
+                    item.mesh.material.color.setHex(0xef4444);
+                    item.mesh.material.emissive.setHex(0xef4444);
+                    item.mesh.material.emissiveIntensity = 0.2;
+                }
+            });
+            
+            // Highlight hovered room
+            if (intersects.length > 0) {
+                const hoveredMesh = intersects[0].object;
+                hoveredMesh.material.emissiveIntensity = 0.4;
+                document.body.style.cursor = 'pointer';
+            } else {
+                document.body.style.cursor = 'default';
+            }
+        }
+        
+        function showRoomDetails(room) {
+            const infoPanel = document.getElementById('roomInfo');
+            
+            let statusColor = room.status === 'available' ? '#10b981' : '#ef4444';
+            let statusText = room.status === 'available' ? 'Available' : 'Occupied';
+            
+            let bookingDetails = '';
+            if (room.currentBooking) {
+                const booking = window.systemData.bookings.find(b => b.id === room.currentBooking);
+                if (booking) {
+                    const timeLeft = formatTimeRemaining(booking.timeRemaining);
+                    bookingDetails = `
+                        <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #374151;">
+                            <p><strong>Customer:</strong> ${booking.customerName}</p>
+                            <p><strong>Time Left:</strong> ${timeLeft}</p>
+                            <p><strong>Phone:</strong> ${booking.customerPhone}</p>
+                        </div>
+                    `;
+                }
+            }
+            
+            infoPanel.innerHTML = `
+                <div class="room-info">
+                    <h4 style="color: #3b82f6; margin-bottom: 8px;">${room.name}</h4>
+                    <p><strong>Type:</strong> ${room.type.charAt(0).toUpperCase() + room.type.slice(1)}</p>
+                    <p><strong>Status:</strong> <span style="color: ${statusColor}">${statusText}</span></p>
+                    <p><strong>Capacity:</strong> ${room.capacity} people</p>
+                    <p><strong>Base Price:</strong> ${room.basePrice} JOD</p>
+                    ${bookingDetails}
+                </div>
+            `;
+        }
+        
+        function formatTimeRemaining(milliseconds) {
+            const hours = Math.floor(milliseconds / (1000 * 60 * 60));
+            const minutes = Math.floor((milliseconds % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((milliseconds % (1000 * 60)) / 1000);
+            
+            if (hours > 0) {
+                return `${hours}h ${minutes}m`;
+            } else if (minutes > 0) {
+                return `${minutes}m ${seconds}s`;
+            } else {
+                return `${seconds}s`;
+            }
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            controls.update();
+            
+            if (animationEnabled) {
+                // Animate room glow
+                roomMeshes.forEach(item => {
+                    const time = Date.now() * 0.001;
+                    item.mesh.material.emissiveIntensity = 0.2 + Math.sin(time * 2) * 0.1;
+                });
+                
+                // Animate labels
+                labels.forEach(label => {
+                    label.sprite.position.y = 6 + Math.sin(Date.now() * 0.001) * 0.2;
+                });
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        function resetCamera() {
+            camera.position.set(30, 25, 30);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+        
+        function toggleAnimation() {
+            animationEnabled = !animationEnabled;
+        }
+        
+        function toggleLabels() {
+            labelsVisible = !labelsVisible;
+            labels.forEach(label => {
+                label.sprite.visible = labelsVisible;
+            });
+        }
+        
+        // Initialize when page loads
+        window.addEventListener('load', init3D);
+    </script>
+</body>
+</html>

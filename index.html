@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Booking & Accounting System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanta/0.5.24/vanta.birds.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .vanta-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .room-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .room-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .available {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .occupied {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+        }
+
+        .timer-display {
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+
+        .notification-badge {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .floating-panel {
+            position: fixed;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1000;
+        }
+
+        .stats-card {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(147, 51, 234, 0.1));
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white overflow-x-hidden">
+    <div id="vanta-bg" class="vanta-bg"></div>
+    
+    <!-- Navigation -->
+    <nav class="glass-effect fixed top-0 left-0 right-0 z-50 px-6 py-4">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-4">
+                <i class="fas fa-building text-2xl text-blue-400"></i>
+                <h1 class="text-xl font-bold">Business Hub Manager</h1>
+            </div>
+            <div class="flex space-x-6">
+                <a href="index.html" class="text-blue-400 hover:text-blue-300 transition-colors">
+                    <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+                </a>
+                <a href="rooms.html" class="text-white hover:text-blue-300 transition-colors">
+                    <i class="fas fa-door-open mr-2"></i>Rooms
+                </a>
+                <a href="products.html" class="text-white hover:text-blue-300 transition-colors">
+                    <i class="fas fa-barcode mr-2"></i>Products
+                </a>
+                <a href="accounting.html" class="text-white hover:text-blue-300 transition-colors">
+                    <i class="fas fa-chart-line mr-2"></i>Accounting
+                </a>
+                <a href="3d-view.html" class="text-white hover:text-blue-300 transition-colors">
+                    <i class="fas fa-cube mr-2"></i>3D View
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="pt-20 px-6 pb-6">
+        <!-- Header Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="stats-card glass-effect rounded-xl p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-300 text-sm">Total Revenue Today</p>
+                        <p class="text-2xl font-bold text-green-400" id="dailyRevenue">0 JOD</p>
+                    </div>
+                    <i class="fas fa-dollar-sign text-3xl text-green-400"></i>
+                </div>
+            </div>
+            
+            <div class="stats-card glass-effect rounded-xl p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-300 text-sm">Active Bookings</p>
+                        <p class="text-2xl font-bold text-blue-400" id="activeBookings">0</p>
+                    </div>
+                    <i class="fas fa-clock text-3xl text-blue-400"></i>
+                </div>
+            </div>
+            
+            <div class="stats-card glass-effect rounded-xl p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-300 text-sm">Available Rooms</p>
+                        <p class="text-2xl font-bold text-green-400" id="availableRooms">16</p>
+                    </div>
+                    <i class="fas fa-door-open text-3xl text-green-400"></i>
+                </div>
+            </div>
+            
+            <div class="stats-card glass-effect rounded-xl p-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-300 text-sm">Total Products</p>
+                        <p class="text-2xl font-bold text-purple-400" id="totalProducts">10</p>
+                    </div>
+                    <i class="fas fa-box text-3xl text-purple-400"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Room Layout Grid -->
+        <div class="glass-effect rounded-xl p-6 mb-8">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold flex items-center">
+                    <i class="fas fa-map-marked-alt mr-3 text-blue-400"></i>
+                    Room Layout
+                </h2>
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-green-500 rounded mr-2"></div>
+                        <span class="text-sm">Available</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-red-500 rounded mr-2"></div>
+                        <span class="text-sm">Occupied</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="roomGrid" class="grid grid-cols-5 gap-4">
+                <!-- Rooms will be dynamically generated here -->
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="glass-effect rounded-xl p-6">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-plus-circle mr-2 text-green-400"></i>
+                    Quick Booking
+                </h3>
+                <div class="space-y-4">
+                    <select id="quickRoomType" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2">
+                        <option value="">Select Room Type</option>
+                        <option value="meeting">Meeting Room</option>
+                        <option value="solo">Solo Room</option>
+                        <option value="social">Social Area</option>
+                    </select>
+                    <input type="text" id="quickCustomerName" placeholder="Customer Name" 
+                           class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2">
+                    <input type="tel" id="quickCustomerPhone" placeholder="Phone Number" 
+                           class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2">
+                    <button onclick="createQuickBooking()" 
+                            class="w-full bg-green-600 hover:bg-green-700 rounded-lg py-2 transition-colors">
+                        Create Booking
+                    </button>
+                </div>
+            </div>
+
+            <div class="glass-effect rounded-xl p-6">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-barcode mr-2 text-blue-400"></i>
+                    Barcode Scanner
+                </h3>
+                <div class="space-y-4">
+                    <div class="bg-gray-800 rounded-lg p-4 text-center">
+                        <i class="fas fa-camera text-4xl text-blue-400 mb-2"></i>
+                        <p class="text-sm text-gray-300">Scanner Ready</p>
+                        <input type="text" id="barcodeInput" placeholder="Scan barcode..." 
+                               class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 mt-2 text-center"
+                               onkeypress="handleBarcodeScan(event)">
+                    </div>
+                    <div id="scannedProduct" class="hidden">
+                        <div class="bg-blue-600 rounded-lg p-3">
+                            <p class="font-semibold" id="productName"></p>
+                            <p class="text-sm" id="productPrice"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-effect rounded-xl p-6">
+                <h3 class="text-lg font-semibold mb-4 flex items-center">
+                    <i class="fas fa-bell mr-2 text-yellow-400"></i>
+                    Notifications
+                </h3>
+                <div id="notificationPanel" class="space-y-2 max-h-48 overflow-y-auto">
+                    <!-- Notifications will be populated here -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Booking Modal -->
+    <div id="bookingModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="glass-effect rounded-xl p-6 max-w-md w-full mx-4">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-bold">Room Booking</h3>
+                <button onclick="closeBookingModal()" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div id="modalContent">
+                <!-- Modal content will be populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Action Panel -->
+    <div class="floating-panel glass-effect rounded-xl p-4">
+        <div class="space-y-3">
+            <button onclick="window.location.href='3d-view.html'" 
+                    class="w-12 h-12 bg-purple-600 hover:bg-purple-700 rounded-full flex items-center justify-center transition-colors"
+                    title="3D View">
+                <i class="fas fa-cube"></i>
+            </button>
+            <button onclick="refreshSystem()" 
+                    class="w-12 h-12 bg-blue-600 hover:bg-blue-700 rounded-full flex items-center justify-center transition-colors"
+                    title="Refresh">
+                <i class="fas fa-sync-alt"></i>
+            </button>
+            <button onclick="exportData()" 
+                    class="w-12 h-12 bg-green-600 hover:bg-green-700 rounded-full flex items-center justify-center transition-colors"
+                    title="Export Data">
+                <i class="fas fa-download"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="database-schema.js"></script>
+    <script src="main.js"></script>
+    
+    <script>
+        // Initialize Vanta.js background
+        VANTA.BIRDS({
+            el: "#vanta-bg",
+            mouseControls: true,
+            touchControls: true,
+            gyroControls: false,
+            minHeight: 200.00,
+            minWidth: 200.00,
+            scale: 1.00,
+            scaleMobile: 1.00,
+            backgroundColor: 0x0f172a,
+            color1: 0x3b82f6,
+            color2: 0x8b5cf6,
+            colorMode: "lerp",
+            birdSize: 1.20,
+            wingSpan: 25.00,
+            speedLimit: 3.00,
+            separation: 20.00,
+            alignment: 20.00,
+            cohesion: 20.00,
+            quantity: 3.00
+        });
+
+        // Initialize system on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeDashboard();
+            updateStats();
+            renderRoomGrid();
+            startRealTimeUpdates();
+        });
+    </script>
+</body>
+</html>
